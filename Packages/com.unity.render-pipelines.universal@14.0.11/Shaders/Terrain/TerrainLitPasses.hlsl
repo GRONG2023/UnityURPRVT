@@ -317,24 +317,42 @@ void ComputeMasks(out half4 masks[4], half4 hasMask, Varyings IN)
 }
 
 #ifdef _RVT
+// x: page size
+// y: vertual texture size
+// z: max mipmap level
+// w: mipmap level bias
 float4 _VTFeedbackParam;
+
+//x = TableSize,
+//y = 1.0f / TableSize,
+//z = MaxMipLevel,
+//w = 0;
 float4 _VTPageParam;
+
+//x = PaddingSize
+//y = TileSize
+//z = physicTextureSize.x
+//w = physicTextureSize.y
 float4 _VTTileParam;
+
+// x: rectMinX
+// y: rectMinY
+// zw: rectWidth
 float4 _VTRealRect;
+
 sampler2D _VTLookupTex;
 sampler2D _VTDiffuse;
 sampler2D _VTNormal;
 half4 GetRVTColor(Varyings IN)
 {
     float2 uv = (IN.positionWS.xz - _VTRealRect.xy) / _VTRealRect.zw;
-    float2 uvInt = uv - frac(uv * _VTPageParam.x) * _VTPageParam.y;  //ҳ�ڲ������λ���������Ż�ԭʼ [0, 1] UV �ռ��еĴ�С   �õ��˵�ǰ uv ����ҳ�����Ͻ�����
+    float2 uvInt = uv - frac(uv * _VTPageParam.x) * _VTPageParam.y;
 	float4 physicsPage = tex2D(_VTLookupTex, uvInt) * 255;
 #ifdef _SHOWRVTMIPMAP
     return float4(clamp(1 - physicsPage.b * 0.1 , 0, 1), 0, 0, 1);
 #endif
-	float2 inPageOffset = frac(uv * exp2(_VTPageParam.z - physicsPage.b));
+	float2 inPageOffset = frac(uv * exp2(_VTPageParam.z - physicsPage.b));//find mip page
     
-    //_VTTileParam.xΪÿ������ҳ��paddingĬ����4��_VTTileParam.y��ÿ������ҳ�ߴ�Ĭ��Ϊ256, _VTTileParam.zwΪ�����������������ܳߴ�
     uv = (physicsPage.rg * (_VTTileParam.y + _VTTileParam.x * 2) + inPageOffset * _VTTileParam.y + _VTTileParam.x) / _VTTileParam.zw;  
     half3 albedo = tex2D(_VTDiffuse, uv);
     half3 normalTS = UnpackNormalScale(tex2D(_VTNormal, uv), 1);
